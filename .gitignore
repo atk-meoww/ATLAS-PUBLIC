@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.turbo/
+coverage/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Logs & temp
+*.log
+tmp/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vs/
+
+# Local handoff doc (kept untracked unless explicitly requested)
+docs/ATLAS_HANDOFF.md
+
+# SQLite databases and data directories
+data/
+packages/database/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite*
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Python local-venv & caches
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

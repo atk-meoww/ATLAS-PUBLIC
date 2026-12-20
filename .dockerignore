@@ -1,0 +1,41 @@
+# Version control & local tooling
+.git
+.agents/
+*.skill
+docs/ATLAS_HANDOFF.md
+tmp/
+
+# Node & workspace build artifacts
+node_modules
+**/node_modules
+.pnpm-store
+dist
+**/dist
+build
+.next
+**/.next
+out
+.turbo
+**/.turbo
+coverage
+*.tsbuildinfo
+
+# Python virtualenvs & caches
+**/.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Editor & OS metadata
+.vs
+.DS_Store
+Thumbs.db
+
+# Environment files, secrets, certificates & logs
+.env
+.env.*
+*.pem
+*.key
+*.log

@@ -1,0 +1,1131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum IntegrationProvider {
+  GITHUB
+  GOOGLE_DRIVE
+}
+
+enum IntegrationStatus {
+  ACTIVE
+  DISCONNECTED
+  REVOKED
+  ERROR
+}
+
+enum GithubInstallationStatus {
+  ACTIVE
+  SUSPENDED
+  REVOKED
+  DISCONNECTED
+}
+
+enum SyncPolicyMode {
+  MANUAL
+  WEBHOOK
+  SCHEDULED
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+  PAUSED
+}
+
+enum JobType {
+  REPO_SYNC
+  CODE_INDEX
+  AI_ANALYSIS
+  DRIVE_SYNC
+}
+
+enum SyncTrigger {
+  MANUAL
+  WEBHOOK
+  SCHEDULED
+}
+
+enum SourceType {
+  GITHUB_CODE
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum BugSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum BugReportStatus {
+  OPEN
+  ANALYZING
+  ANALYZED
+  NEEDS_MORE_CONTEXT
+  FAILED
+  RESOLVED
+}
+
+enum PatchProposalStatus {
+  PREVIEW
+  APPROVED
+  REJECTED
+  STALE
+}
+
+enum PatchVerificationStatus {
+  NOT_RUN
+  PASSED
+  FAILED
+}
+
+enum DriveItemKind {
+  FILE
+  FOLDER
+}
+
+enum DriveSyncStatus {
+  PENDING
+  INDEXED
+  SKIPPED
+  FAILED
+  DISCONNECTED
+}
+
+enum HandoffBundleStatus {
+  EXPORTED
+  IMPORTED
+  APPROVED
+  REJECTED
+  STALE
+}
+
+enum LocalDeviceStatus {
+  PENDING_PAIRING
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum LocalActionType {
+  READ_FILE
+  LIST_DIRECTORY
+  GIT_STATUS
+  FILE_WRITE
+  RUN_TESTS
+  INSTALL_PACKAGE
+  SHELL_COMMAND
+}
+
+enum LocalActionStatus {
+  PENDING_CONSENT
+  APPROVED
+  DENIED
+  EXECUTED
+  FAILED
+  EXPIRED
+}
+
+enum VirtualLabNetworkMode {
+  NAT
+  HOST_ONLY
+  INTERNAL
+  BRIDGED
+}
+
+enum VirtualLabVmStatus {
+  DRAFT
+  PROVISIONING
+  READY
+  RUNNING
+  STOPPED
+  ERROR
+  DELETED
+}
+
+enum VirtualLabActionType {
+  CREATE_VM
+  CREATE_SNAPSHOT
+  MODIFY_VM
+  START_VM
+  STOP_VM
+  DELETE_VM
+}
+
+enum VirtualLabActionStatus {
+  PENDING_CONSENT
+  APPROVED
+  DENIED
+  EXECUTED
+  FAILED
+  EXPIRED
+}
+
+enum CollaborationCommentTargetType {
+  BUG_REPORT
+  PATCH_PROPOSAL
+}
+
+enum WorkspaceNotificationType {
+  COMMENT_MENTION
+  COMMENT_REPLY
+  BUG_STATUS_CHANGED
+  PATCH_STATUS_CHANGED
+}
+
+enum MultiAgentStageName {
+  PLANNER
+  RETRIEVER
+  ANALYST
+  REVIEWER
+}
+
+enum MultiAgentStageStatus {
+  COMPLETED
+  SKIPPED
+  FAILED
+  DOWNGRADED
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  passwordHash String            @map("password_hash")
+  displayName  String            @map("display_name")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  sessions              Session[]
+  memberships           WorkspaceMember[]
+  auditLogs             AuditLog[]             @relation("AuditLogActor")
+  connectedIntegrations Integration[]          @relation("IntegrationConnectedBy")
+  selectedRepositories  GithubRepository[]     @relation("RepositorySelectedBy")
+  updatedSyncPolicies   RepositorySyncPolicy[] @relation("SyncPolicyUpdatedBy")
+  conversations         Conversation[]
+  bugReports            BugReport[]            @relation("BugReportCreatedBy")
+  reviewedPatches       PatchProposal[]        @relation("PatchProposalReviewedBy")
+  selectedDriveItems    DriveItem[]            @relation("DriveItemSelectedBy")
+  createdHandoffBundles HandoffBundle[]        @relation("HandoffBundleCreatedBy")
+  importedHandoffs         HandoffImportReview[]     @relation("HandoffImportReviewImportedBy")
+  reviewedHandoffs         HandoffImportReview[]     @relation("HandoffImportReviewReviewedBy")
+  pairedLocalDevices       LocalDevice[]             @relation("LocalDevicePairedBy")
+  revokedLocalDevices      LocalDevice[]             @relation("LocalDeviceRevokedBy")
+  localAgentPairings       LocalAgentPairing[]       @relation("LocalAgentPairingCreatedBy")
+  approvedLocalAllowlists  LocalDirectoryAllowlist[] @relation("LocalAllowlistApprovedBy")
+  requestedLocalActions            LocalAgentActionRequest[] @relation("LocalActionRequestedBy")
+  consentedLocalActions            LocalAgentActionRequest[] @relation("LocalActionConsentedBy")
+  createdVirtualLabPlans           VirtualLabVmPlan[]        @relation("VirtualLabPlanCreatedBy")
+  confirmedBridgedVirtualLabPlans  VirtualLabVmPlan[]        @relation("VirtualLabPlanBridgedConfirmedBy")
+  createdVirtualLabSnapshots       VirtualLabSnapshot[]      @relation("VirtualLabSnapshotCreatedBy")
+  requestedVirtualLabActions       VirtualLabActionRequest[] @relation("VirtualLabActionRequestedBy")
+  decidedVirtualLabActions         VirtualLabActionRequest[] @relation("VirtualLabActionDecidedBy")
+  collaborationComments            CollaborationComment[]    @relation("CollaborationCommentAuthor")
+  receivedWorkspaceNotifications   WorkspaceNotification[]   @relation("WorkspaceNotificationRecipient")
+  triggeredWorkspaceNotifications  WorkspaceNotification[]   @relation("WorkspaceNotificationActor")
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  userAgent String?   @map("user_agent")
+  ipAddress String?   @map("ip_address")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  slug      String            @unique
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  members                WorkspaceMember[]
+  projects               Project[]
+  auditLogs              AuditLog[]
+  integrations           Integration[]
+  githubInstallations    GithubInstallation[]
+  githubRepositories     GithubRepository[]
+  repositorySyncPolicies RepositorySyncPolicy[]
+  syncRuns               SyncRun[]
+  indexingJobs           IndexingJob[]
+  codeFiles              CodeFile[]
+  codeChunks             CodeChunk[]
+  conversations          Conversation[]
+  messages               Message[]
+  bugReports             BugReport[]
+  bugFindings            BugFinding[]
+  patchProposals         PatchProposal[]
+  driveItems             DriveItem[]
+  driveDocumentChunks    DriveDocumentChunk[]
+  handoffBundles           HandoffBundle[]
+  handoffImportReviews     HandoffImportReview[]
+  localDevices             LocalDevice[]
+  localAgentPairings       LocalAgentPairing[]
+  localDirectoryAllowlists   LocalDirectoryAllowlist[]
+  localAgentActionRequests   LocalAgentActionRequest[]
+  virtualLabPlans            VirtualLabVmPlan[]
+  virtualLabSnapshots        VirtualLabSnapshot[]
+  virtualLabActionRequests   VirtualLabActionRequest[]
+  collaborationComments      CollaborationComment[]
+  workspaceNotifications     WorkspaceNotification[]
+  bugAnalysisStageTraces     BugAnalysisStageTrace[]
+
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String        @map("workspace_id")
+  userId      String        @map("user_id")
+  role        WorkspaceRole @default(DEVELOPER)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId, role])
+  @@map("workspace_members")
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  name        String
+  slug        String
+  description String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+  workspace      Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  handoffBundles HandoffBundle[]
+
+  @@unique([workspaceId, slug])
+  @@index([workspaceId, createdAt])
+  @@map("projects")
+}
+
+model AuditLog {
+  id           String     @id @default(cuid())
+  workspaceId  String?    @map("workspace_id")
+  actorUserId  String?    @map("actor_user_id")
+  action       String
+  resourceType String     @map("resource_type")
+  resourceId   String?    @map("resource_id")
+  metadata     Json?
+  createdAt    DateTime   @default(now()) @map("created_at")
+  workspace    Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  actorUser    User?      @relation("AuditLogActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+model Integration {
+  id                    String               @id @default(cuid())
+  workspaceId           String               @map("workspace_id")
+  provider              IntegrationProvider  @default(GITHUB)
+  providerAccountId     String               @map("provider_account_id")
+  providerLogin         String               @map("provider_login")
+  status                IntegrationStatus    @default(ACTIVE)
+  scopes                Json                 @default("[]")
+  encryptedAccessToken  String?              @map("encrypted_access_token")
+  encryptedRefreshToken String?              @map("encrypted_refresh_token")
+  keyVersion            String               @map("key_version")
+  tokenExpiresAt        DateTime?            @map("token_expires_at")
+  refreshTokenExpiresAt DateTime?            @map("refresh_token_expires_at")
+  connectedByUserId     String?              @map("connected_by_user_id")
+  disconnectedAt        DateTime?            @map("disconnected_at")
+  createdAt             DateTime             @default(now()) @map("created_at")
+  updatedAt             DateTime             @updatedAt @map("updated_at")
+  workspace             Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  connectedBy           User?                @relation("IntegrationConnectedBy", fields: [connectedByUserId], references: [id], onDelete: SetNull)
+  installations         GithubInstallation[]
+  driveItems            DriveItem[]
+
+  @@unique([workspaceId, provider, providerAccountId])
+  @@index([workspaceId, status])
+  @@map("integrations")
+}
+
+model GithubInstallation {
+  id             String                   @id @default(cuid())
+  workspaceId    String                   @map("workspace_id")
+  integrationId  String                   @map("integration_id")
+  installationId String                   @map("installation_id")
+  accountLogin   String                   @map("account_login")
+  accountType    String                   @map("account_type")
+  targetId       String                   @map("target_id")
+  permissions    Json
+  status         GithubInstallationStatus @default(ACTIVE)
+  encryptedToken String?                  @map("encrypted_token")
+  tokenExpiresAt DateTime?                @map("token_expires_at")
+  keyVersion     String?                  @map("key_version")
+  suspendedAt    DateTime?                @map("suspended_at")
+  revokedAt      DateTime?                @map("revoked_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+  workspace      Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration    Integration              @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  repositories   GithubRepository[]
+  syncRuns       SyncRun[]
+
+  @@unique([workspaceId, installationId])
+  @@index([installationId, status])
+  @@index([workspaceId, status])
+  @@map("github_installations")
+}
+
+model GithubRepository {
+  id                   String                @id @default(cuid())
+  workspaceId          String                @map("workspace_id")
+  installationId       String                @map("installation_id")
+  githubRepoId         String                @map("github_repo_id")
+  owner                String
+  name                 String
+  fullName             String                @map("full_name")
+  defaultBranch        String                @map("default_branch")
+  isPrivate            Boolean               @default(true) @map("is_private")
+  selected             Boolean               @default(false)
+  selectedByUserId     String?               @map("selected_by_user_id")
+  selectedAt           DateTime?             @map("selected_at")
+  deselectedAt         DateTime?             @map("deselected_at")
+  retentionDeleteAfter DateTime?             @map("retention_delete_after")
+  lastKnownCommitSha   String?               @map("last_known_commit_sha")
+  lastIndexedCommitSha String?               @map("last_indexed_commit_sha")
+  lastSyncedAt         DateTime?             @map("last_synced_at")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  updatedAt            DateTime              @updatedAt @map("updated_at")
+  workspace            Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  installation       GithubInstallation    @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  selectedBy           User?                 @relation("RepositorySelectedBy", fields: [selectedByUserId], references: [id], onDelete: SetNull)
+  syncPolicy           RepositorySyncPolicy?
+  syncRuns             SyncRun[]
+  indexingJobs         IndexingJob[]
+  codeFiles            CodeFile[]
+  codeChunks           CodeChunk[]
+  conversations        Conversation[]
+  bugReports           BugReport[]
+  patchProposals       PatchProposal[]
+  handoffBundles           HandoffBundle[]
+  handoffImportReviews     HandoffImportReview[]
+  localDirectoryAllowlists LocalDirectoryAllowlist[]
+  localAgentActionRequests LocalAgentActionRequest[]
+
+  @@unique([workspaceId, githubRepoId])
+  @@index([workspaceId, selected])
+  @@index([installationId, selected])
+  @@index([githubRepoId])
+  @@map("github_repositories")
+}
+
+model RepositorySyncPolicy {
+  id                String           @id @default(cuid())
+  workspaceId       String           @map("workspace_id")
+  repositoryId      String           @unique @map("repository_id")
+  mode              SyncPolicyMode   @default(MANUAL)
+  scheduleCron      String?          @map("schedule_cron")
+  autoSyncOnWebhook Boolean          @default(false) @map("auto_sync_on_webhook")
+  updatedByUserId   String?          @map("updated_by_user_id")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  workspace         Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository        GithubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  updatedBy         User?            @relation("SyncPolicyUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, mode])
+  @@map("repository_sync_policies")
+}
+
+model WebhookDelivery {
+  id                     String              @id @default(cuid())
+  deliveryId             String              @unique @map("delivery_id")
+  provider               IntegrationProvider @default(GITHUB)
+  eventType              String              @map("event_type")
+  installationExternalId String?             @map("installation_external_id")
+  repositoryExternalId   String?             @map("repository_external_id")
+  signatureValid         Boolean             @map("signature_valid")
+  status                 String
+  reason                 String?
+  receivedAt             DateTime            @default(now()) @map("received_at")
+
+  @@index([receivedAt])
+  @@map("webhook_deliveries")
+}
+
+model SyncRun {
+  id              String             @id @default(cuid())
+  workspaceId     String             @map("workspace_id")
+  repositoryId    String             @map("repository_id")
+  installationId  String             @map("installation_id")
+  trigger         SyncTrigger        @default(MANUAL)
+  targetBranch    String             @map("target_branch")
+  baseCommitSha   String?            @map("base_commit_sha")
+  targetCommitSha String             @map("target_commit_sha")
+  status          JobStatus          @default(QUEUED)
+  isFullFallback  Boolean            @default(false) @map("is_full_fallback")
+  filesProcessed  Int                @default(0) @map("files_processed")
+  filesSkipped    Int                @default(0) @map("files_skipped")
+  bytesProcessed  Int                @default(0) @map("bytes_processed")
+  errorCode       String?            @map("error_code")
+  errorMessage    String?            @map("error_message")
+  startedAt       DateTime?          @map("started_at")
+  completedAt     DateTime?          @map("completed_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+  workspace       Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository      GithubRepository   @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  installation    GithubInstallation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+  jobs            IndexingJob[]
+
+  @@index([workspaceId, status, createdAt])
+  @@index([repositoryId, createdAt])
+  @@map("sync_runs")
+}
+
+model IndexingJob {
+  id                 String            @id @default(cuid())
+  workspaceId        String            @map("workspace_id")
+  repositoryId       String?           @map("repository_id")
+  syncRunId          String?           @map("sync_run_id")
+  bugReportId        String?           @map("bug_report_id")
+  driveItemId        String?           @map("drive_item_id")
+  jobType            JobType           @map("job_type")
+  status             JobStatus         @default(QUEUED)
+  commitSha          String?           @map("commit_sha")
+  branch             String?
+  idempotencyKey     String            @map("idempotency_key")
+  dispatchGeneration Int               @default(0) @map("dispatch_generation")
+  bullmqJobId        String?           @map("bullmq_job_id")
+  attempts           Int               @default(0)
+  maxAttempts        Int               @default(4) @map("max_attempts")
+  pauseRequested     Boolean           @default(false) @map("pause_requested")
+  cancelRequested    Boolean           @default(false) @map("cancel_requested")
+  leaseOwner         String?           @map("lease_owner")
+  leaseExpiresAt     DateTime?         @map("lease_expires_at")
+  lastHeartbeatAt    DateTime?         @map("last_heartbeat_at")
+  nextRetryAt        DateTime?         @map("next_retry_at")
+  errorCode          String?           @map("error_code")
+  errorMessage       String?           @map("error_message")
+  isPermanentFailure Boolean           @default(false) @map("is_permanent_failure")
+  logs               Json?
+  queuedAt           DateTime          @default(now()) @map("queued_at")
+  startedAt          DateTime?         @map("started_at")
+  completedAt        DateTime?         @map("completed_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+  workspace          Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository         GithubRepository? @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  syncRun            SyncRun?          @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
+  bugReport          BugReport?        @relation(fields: [bugReportId], references: [id], onDelete: SetNull)
+  driveItem          DriveItem?        @relation(fields: [driveItemId], references: [id], onDelete: SetNull)
+  stageTraces        BugAnalysisStageTrace[]
+
+  @@index([workspaceId, status, queuedAt])
+  @@index([repositoryId, status])
+  @@index([bugReportId, status])
+  @@index([driveItemId, status])
+  @@index([idempotencyKey])
+  @@map("indexing_jobs")
+}
+
+model CodeFile {
+  id           String           @id @default(cuid())
+  workspaceId  String           @map("workspace_id")
+  repositoryId String           @map("repository_id")
+  sourceType   SourceType       @default(GITHUB_CODE) @map("source_type")
+  branch       String
+  commitSha    String           @map("commit_sha")
+  filePath     String           @map("file_path")
+  contentHash  String           @map("content_hash")
+  language     String?
+  byteSize     Int              @map("byte_size")
+  lineCount    Int              @map("line_count")
+  isDeleted    Boolean          @default(false) @map("is_deleted")
+  indexedAt    DateTime         @default(now()) @map("indexed_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository   GithubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  chunks       CodeChunk[]
+
+  @@unique([workspaceId, repositoryId, filePath])
+  @@index([workspaceId, repositoryId, isDeleted])
+  @@index([workspaceId, sourceType])
+  @@map("code_files")
+}
+
+model CodeChunk {
+  id                 String                 @id @default(cuid())
+  workspaceId        String                 @map("workspace_id")
+  repositoryId       String                 @map("repository_id")
+  codeFileId         String                 @map("code_file_id")
+  sourceType         SourceType             @default(GITHUB_CODE) @map("source_type")
+  branch             String
+  commitSha          String                 @map("commit_sha")
+  filePath           String                 @map("file_path")
+  chunkIndex         Int                    @map("chunk_index")
+  startLine          Int                    @map("start_line")
+  endLine            Int                    @map("end_line")
+  content            String
+  contentHash        String                 @map("content_hash")
+  symbols            Json                   @default("[]")
+  imports            Json                   @default("[]")
+  references         Json                   @default("[]")
+  indexVersion       String                 @map("index_version")
+  embeddingModel     String?                @map("embedding_model")
+  embeddingDimension Int?                   @map("embedding_dimension")
+  embedding          Bytes?
+  createdAt          DateTime               @default(now()) @map("created_at")
+  workspace          Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository         GithubRepository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  codeFile           CodeFile               @relation(fields: [codeFileId], references: [id], onDelete: Cascade)
+
+  @@unique([codeFileId, chunkIndex, indexVersion])
+  @@index([workspaceId, repositoryId, filePath])
+  @@index([workspaceId, sourceType, commitSha])
+  @@map("code_chunks")
+}
+
+model Conversation {
+  id           String            @id @default(cuid())
+  workspaceId  String            @map("workspace_id")
+  userId       String            @map("user_id")
+  repositoryId String?           @map("repository_id")
+  title        String
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository   GithubRepository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  messages     Message[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, userId])
+  @@map("conversations")
+}
+
+model Message {
+  id                  String       @id @default(cuid())
+  conversationId      String       @map("conversation_id")
+  workspaceId         String       @map("workspace_id")
+  role                MessageRole
+  content             String
+  citations           Json?
+  insufficientContext Boolean      @default(false) @map("insufficient_context")
+  staleContextWarning String?      @map("stale_context_warning")
+  model               String?
+  indexVersion        String?      @map("index_version")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  conversation        Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  workspace           Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@map("messages")
+}
+
+model BugReport {
+  id                  String            @id @default(cuid())
+  workspaceId         String            @map("workspace_id")
+  repositoryId        String?           @map("repository_id")
+  createdByUserId     String            @map("created_by_user_id")
+  title               String
+  description         String?
+  stackTrace          String?           @map("stack_trace")
+  logs                String?
+  testFailureOutput   String?           @map("test_failure_output")
+  metadata            Json?
+  severity            BugSeverity       @default(MEDIUM)
+  status              BugReportStatus   @default(OPEN)
+  baseCommitSha       String?           @map("base_commit_sha")
+  observedEvidence    Json?             @map("observed_evidence")
+  suggestedNextStep   String?           @map("suggested_next_step")
+  insufficientContext Boolean           @default(false) @map("insufficient_context")
+  staleContextWarning String?           @map("stale_context_warning")
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+  workspace           Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository          GithubRepository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  createdBy           User              @relation("BugReportCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  findings              BugFinding[]
+  patchProposals        PatchProposal[]
+  indexingJobs          IndexingJob[]
+  handoffBundles        HandoffBundle[]
+  collaborationComments CollaborationComment[]
+  stageTraces           BugAnalysisStageTrace[]
+
+  @@index([workspaceId, createdAt])
+  @@index([repositoryId, createdAt])
+  @@map("bug_reports")
+}
+
+model BugFinding {
+  id                    String    @id @default(cuid())
+  bugReportId           String    @map("bug_report_id")
+  workspaceId           String    @map("workspace_id")
+  rank                  Int
+  title                 String
+  hypothesis            String
+  confidence            Float
+  supportingEvidence    Json      @map("supporting_evidence")
+  contradictingEvidence Json      @map("contradicting_evidence")
+  verificationStep      String    @map("verification_step")
+  citations             Json
+  createdAt             DateTime  @default(now()) @map("created_at")
+  bugReport             BugReport @relation(fields: [bugReportId], references: [id], onDelete: Cascade)
+  workspace             Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([bugReportId, rank])
+  @@index([workspaceId])
+  @@map("bug_findings")
+}
+
+model PatchProposal {
+  id                 String                  @id @default(cuid())
+  bugReportId        String                  @map("bug_report_id")
+  workspaceId        String                  @map("workspace_id")
+  repositoryId       String                  @map("repository_id")
+  baseCommitSha      String                  @map("base_commit_sha")
+  targetBranch       String                  @map("target_branch")
+  title              String
+  summary            String
+  unifiedDiff        String                  @map("unified_diff")
+  affectedFiles      Json                    @default("[]") @map("affected_files")
+  status             PatchProposalStatus     @default(PREVIEW)
+  verificationStatus PatchVerificationStatus @default(NOT_RUN) @map("verification_status")
+  verificationNotes  String?                 @map("verification_notes")
+  reviewedByUserId   String?                 @map("reviewed_by_user_id")
+  reviewedAt         DateTime?               @map("reviewed_at")
+  reviewComment      String?                 @map("review_comment")
+  supersededById     String?                 @map("superseded_by_id")
+  createdAt          DateTime                @default(now()) @map("created_at")
+  updatedAt          DateTime                @updatedAt @map("updated_at")
+  bugReport             BugReport               @relation(fields: [bugReportId], references: [id], onDelete: Cascade)
+  workspace             Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository            GithubRepository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviewedBy            User?                   @relation("PatchProposalReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  collaborationComments CollaborationComment[]
+
+  @@index([bugReportId, createdAt])
+  @@index([workspaceId, status])
+  @@index([repositoryId, baseCommitSha])
+  @@map("patch_proposals")
+}
+
+model DriveItem {
+  id                   String               @id @default(cuid())
+  workspaceId          String               @map("workspace_id")
+  integrationId        String               @map("integration_id")
+  externalFileId       String               @map("external_file_id")
+  parentExternalId     String?              @map("parent_external_id")
+  name                 String
+  mimeType             String               @map("mime_type")
+  kind                 DriveItemKind        @default(FILE)
+  sourceTag            String               @default("document") @map("source_tag")
+  webViewLink          String?              @map("web_view_link")
+  modifiedTime         DateTime?            @map("modified_time")
+  md5Checksum          String?              @map("md5_checksum")
+  sizeBytes            Int?                 @map("size_bytes")
+  selected             Boolean              @default(false)
+  selectedByUserId     String?              @map("selected_by_user_id")
+  selectedAt           DateTime?            @map("selected_at")
+  deselectedAt         DateTime?            @map("deselected_at")
+  syncStatus           DriveSyncStatus      @default(PENDING) @map("sync_status")
+  contentHash          String?              @map("content_hash")
+  extractedTextPreview String?              @map("extracted_text_preview")
+  errorMessage         String?              @map("error_message")
+  lastSyncedAt         DateTime?            @map("last_synced_at")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  workspace            Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  integration          Integration          @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  selectedBy           User?                @relation("DriveItemSelectedBy", fields: [selectedByUserId], references: [id], onDelete: SetNull)
+  chunks               DriveDocumentChunk[]
+  indexingJobs         IndexingJob[]
+
+  @@unique([workspaceId, externalFileId])
+  @@index([workspaceId, selected])
+  @@index([integrationId, selected])
+  @@index([workspaceId, syncStatus])
+  @@map("drive_items")
+}
+
+model DriveDocumentChunk {
+  id          String    @id @default(cuid())
+  workspaceId String    @map("workspace_id")
+  driveItemId String    @map("drive_item_id")
+  sourceTag   String    @default("document") @map("source_tag")
+  chunkIndex  Int       @map("chunk_index")
+  content     String
+  contentHash String    @map("content_hash")
+  byteSize    Int       @map("byte_size")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  driveItem   DriveItem @relation(fields: [driveItemId], references: [id], onDelete: Cascade)
+
+  @@unique([driveItemId, chunkIndex])
+  @@index([workspaceId, driveItemId])
+  @@map("drive_document_chunks")
+}
+
+model HandoffBundle {
+  id              String                @id @default(cuid())
+  workspaceId     String                @map("workspace_id")
+  projectId       String?               @map("project_id")
+  repositoryId    String                @map("repository_id")
+  bugReportId     String?               @map("bug_report_id")
+  createdByUserId String                @map("created_by_user_id")
+  bundleVersion   String                @default("1.0") @map("bundle_version")
+  taskId          String                @map("task_id")
+  title           String
+  objective       String
+  branch          String
+  baseCommitSha   String                @map("base_commit_sha")
+  bundleJson      Json                  @map("bundle_json")
+  bundleMarkdown  String                @map("bundle_markdown")
+  constraints     Json                  @default("[]")
+  status          HandoffBundleStatus   @default(EXPORTED)
+  createdAt       DateTime              @default(now()) @map("created_at")
+  updatedAt       DateTime              @updatedAt @map("updated_at")
+  workspace       Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project         Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  repository      GithubRepository      @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  bugReport       BugReport?            @relation(fields: [bugReportId], references: [id], onDelete: SetNull)
+  createdBy       User                  @relation("HandoffBundleCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  importReviews   HandoffImportReview[]
+
+  @@index([workspaceId, createdAt])
+  @@index([repositoryId, createdAt])
+  @@index([bugReportId])
+  @@map("handoff_bundles")
+}
+
+model HandoffImportReview {
+  id                    String                  @id @default(cuid())
+  handoffBundleId       String                  @map("handoff_bundle_id")
+  workspaceId           String                  @map("workspace_id")
+  repositoryId          String                  @map("repository_id")
+  importedByUserId      String                  @map("imported_by_user_id")
+  reportedBaseCommitSha String                  @map("reported_base_commit_sha")
+  currentRepoCommitSha  String?                 @map("current_repo_commit_sha")
+  isStaleCommit         Boolean                 @default(false) @map("is_stale_commit")
+  summary               String
+  reportNotes           String?                 @map("report_notes")
+  unifiedDiff           String                  @map("unified_diff")
+  affectedFiles         Json                    @default("[]") @map("affected_files")
+  status                       PatchProposalStatus     @default(PREVIEW)
+  verificationStatus           PatchVerificationStatus @default(NOT_RUN) @map("verification_status")
+  importerReportedVerification PatchVerificationStatus @default(NOT_RUN) @map("importer_reported_verification")
+  verificationNotes            String?                 @map("verification_notes")
+  reviewedByUserId      String?                 @map("reviewed_by_user_id")
+  reviewedAt            DateTime?               @map("reviewed_at")
+  reviewComment         String?                 @map("review_comment")
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+  handoffBundle         HandoffBundle           @relation(fields: [handoffBundleId], references: [id], onDelete: Cascade)
+  workspace             Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  repository            GithubRepository        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  importedBy            User                    @relation("HandoffImportReviewImportedBy", fields: [importedByUserId], references: [id], onDelete: Cascade)
+  reviewedBy            User?                   @relation("HandoffImportReviewReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([handoffBundleId, createdAt])
+  @@index([workspaceId, status])
+  @@index([repositoryId, reportedBaseCommitSha])
+  @@map("handoff_import_reviews")
+}
+
+model LocalDevice {
+  id              String                    @id @default(cuid())
+  workspaceId     String                    @map("workspace_id")
+  pairedByUserId  String                    @map("paired_by_user_id")
+  deviceName      String                    @map("device_name")
+  platform        String
+  agentVersion    String                    @map("agent_version")
+  loopbackPort    Int                       @default(4765) @map("loopback_port")
+  status          LocalDeviceStatus         @default(ACTIVE)
+  tokenHash       String?                   @unique @map("token_hash")
+  tokenPrefix     String?                   @map("token_prefix")
+  tokenExpiresAt  DateTime?                 @map("token_expires_at")
+  capabilities    Json                      @default("[]")
+  lastSeenAt      DateTime?                 @map("last_seen_at")
+  revokedAt       DateTime?                 @map("revoked_at")
+  revokedByUserId String?                   @map("revoked_by_user_id")
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  updatedAt       DateTime                  @updatedAt @map("updated_at")
+  workspace       Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  pairedBy        User                      @relation("LocalDevicePairedBy", fields: [pairedByUserId], references: [id], onDelete: Cascade)
+  revokedBy       User?                     @relation("LocalDeviceRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+  allowlists                 LocalDirectoryAllowlist[]
+  actionRequests             LocalAgentActionRequest[]
+  virtualLabActionRequests   VirtualLabActionRequest[]
+
+  @@index([workspaceId, status])
+  @@map("local_devices")
+}
+
+model LocalAgentPairing {
+  id              String    @id @default(cuid())
+  workspaceId     String    @map("workspace_id")
+  createdByUserId String    @map("created_by_user_id")
+  deviceName      String    @map("device_name")
+  codeHash        String    @unique @map("code_hash")
+  capabilities    Json      @default("[]")
+  expiresAt       DateTime  @map("expires_at")
+  consumedAt      DateTime? @map("consumed_at")
+  deviceId        String?   @map("device_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy       User      @relation("LocalAgentPairingCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, expiresAt])
+  @@map("local_agent_pairings")
+}
+
+model LocalDirectoryAllowlist {
+  id               String           @id @default(cuid())
+  workspaceId      String           @map("workspace_id")
+  deviceId         String           @map("device_id")
+  repositoryId     String           @map("repository_id")
+  localPath        String           @map("local_path")
+  approvedByUserId String           @map("approved_by_user_id")
+  revokedAt        DateTime?        @map("revoked_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  workspace        Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device           LocalDevice      @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  repository       GithubRepository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  approvedBy       User             @relation("LocalAllowlistApprovedBy", fields: [approvedByUserId], references: [id], onDelete: Cascade)
+  actionRequests   LocalAgentActionRequest[]
+
+  @@unique([deviceId, localPath])
+  @@index([workspaceId, deviceId])
+  @@index([repositoryId])
+  @@map("local_directory_allowlists")
+}
+
+model LocalAgentActionRequest {
+  id                String            @id @default(cuid())
+  workspaceId       String                    @map("workspace_id")
+  deviceId          String                    @map("device_id")
+  repositoryId      String                    @map("repository_id")
+  allowlistId       String?                   @map("allowlist_id")
+  approvedRoot      String?                   @map("approved_root")
+  requestedByUserId String                    @map("requested_by_user_id")
+  actionType        LocalActionType           @map("action_type")
+  targetPath        String                    @map("target_path")
+  previewTitle      String                    @map("preview_title")
+  previewDetail     String                    @map("preview_detail")
+  previewSha256     String                    @map("preview_sha256")
+  commandArgs       Json                      @default("[]") @map("command_args")
+  writeContent      String?                   @map("write_content")
+  status            LocalActionStatus         @default(PENDING_CONSENT)
+  consentedByUserId String?                   @map("consented_by_user_id")
+  consentedAt       DateTime?                 @map("consented_at")
+  consentTokenHash  String?                   @unique @map("consent_token_hash")
+  expiresAt         DateTime                  @map("expires_at")
+  executedAt        DateTime?                 @map("executed_at")
+  executionExitCode Int?                      @map("execution_exit_code")
+  executionSummary  String?                   @map("execution_summary")
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
+  workspace         Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  device            LocalDevice               @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  repository        GithubRepository          @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  allowlist         LocalDirectoryAllowlist?  @relation(fields: [allowlistId], references: [id], onDelete: SetNull)
+  requestedBy       User                      @relation("LocalActionRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  consentedBy       User?                     @relation("LocalActionConsentedBy", fields: [consentedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, deviceId, status])
+  @@index([deviceId, expiresAt])
+  @@index([allowlistId])
+  @@map("local_agent_action_requests")
+}
+
+model VirtualLabVmPlan {
+  id                       String                    @id @default(cuid())
+  workspaceId              String                    @map("workspace_id")
+  createdByUserId          String                    @map("created_by_user_id")
+  name                     String
+  vmName                   String                    @map("vm_name")
+  guestOs                  String                    @map("guest_os")
+  cpuCount                 Int                       @map("cpu_count")
+  memoryMb                 Int                       @map("memory_mb")
+  diskGb                   Int                       @map("disk_gb")
+  networkMode              VirtualLabNetworkMode     @default(NAT) @map("network_mode")
+  status                   VirtualLabVmStatus        @default(DRAFT)
+  bridgedWarningAccepted   Boolean                   @default(false) @map("bridged_warning_accepted")
+  bridgedConfirmedByUserId String?                   @map("bridged_confirmed_by_user_id")
+  bridgedConfirmedAt       DateTime?                 @map("bridged_confirmed_at")
+  lastHypervisorCheckAt    DateTime?                 @map("last_hypervisor_check_at")
+  notes                    String?
+  createdAt                DateTime                  @default(now()) @map("created_at")
+  updatedAt                DateTime                  @updatedAt @map("updated_at")
+  workspace                Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy                User                      @relation("VirtualLabPlanCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  bridgedConfirmedBy       User?                     @relation("VirtualLabPlanBridgedConfirmedBy", fields: [bridgedConfirmedByUserId], references: [id], onDelete: SetNull)
+  snapshots                VirtualLabSnapshot[]
+  actionRequests           VirtualLabActionRequest[]
+
+  @@unique([workspaceId, vmName])
+  @@index([workspaceId, status, createdAt])
+  @@map("virtual_lab_vm_plans")
+}
+
+model VirtualLabSnapshot {
+  id              String           @id @default(cuid())
+  workspaceId     String           @map("workspace_id")
+  planId          String           @map("plan_id")
+  snapshotName    String           @map("snapshot_name")
+  description     String?
+  createdByUserId String           @map("created_by_user_id")
+  actionRequestId String?          @map("action_request_id")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  plan            VirtualLabVmPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  createdBy       User             @relation("VirtualLabSnapshotCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, snapshotName])
+  @@index([workspaceId, planId, createdAt])
+  @@map("virtual_lab_snapshots")
+}
+
+model VirtualLabActionRequest {
+  id                String                 @id @default(cuid())
+  workspaceId       String                 @map("workspace_id")
+  planId            String                 @map("plan_id")
+  deviceId          String                 @map("device_id")
+  requestedByUserId String                 @map("requested_by_user_id")
+  actionType        VirtualLabActionType   @map("action_type")
+  status            VirtualLabActionStatus @default(PENDING_CONSENT)
+  commandArgs       Json                   @default("[]") @map("command_args")
+  previewText       String                 @map("preview_text")
+  previewSha256     String                 @map("preview_sha256")
+  consentTokenHash  String?                @unique @map("consent_token_hash")
+  consentExpiresAt  DateTime?              @map("consent_expires_at")
+  decidedByUserId   String?                @map("decided_by_user_id")
+  decidedAt         DateTime?              @map("decided_at")
+  decisionReason    String?                @map("decision_reason")
+  executedAt        DateTime?              @map("executed_at")
+  exitCode          Int?                   @map("exit_code")
+  stdout            String?
+  stderr            String?
+  errorMessage      String?                @map("error_message")
+  snapshotId        String?                @map("snapshot_id")
+  createdAt         DateTime               @default(now()) @map("created_at")
+  updatedAt         DateTime               @updatedAt @map("updated_at")
+  workspace         Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  plan              VirtualLabVmPlan       @relation(fields: [planId], references: [id], onDelete: Cascade)
+  device            LocalDevice            @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  requestedBy       User                   @relation("VirtualLabActionRequestedBy", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  decidedBy         User?                  @relation("VirtualLabActionDecidedBy", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, planId, createdAt])
+  @@index([workspaceId, deviceId, status])
+  @@index([deviceId, consentExpiresAt])
+  @@map("virtual_lab_action_requests")
+}
+
+model CollaborationComment {
+  id               String                         @id @default(cuid())
+  workspaceId      String                         @map("workspace_id")
+  targetType       CollaborationCommentTargetType @map("target_type")
+  bugReportId      String?                        @map("bug_report_id")
+  patchProposalId  String?                        @map("patch_proposal_id")
+  parentCommentId  String?                        @map("parent_comment_id")
+  authorUserId     String                         @map("author_user_id")
+  body             String
+  mentionedUserIds Json                           @default("[]") @map("mentioned_user_ids")
+  createdAt        DateTime                       @default(now()) @map("created_at")
+  updatedAt        DateTime                       @updatedAt @map("updated_at")
+  workspace        Workspace                      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  bugReport        BugReport?                     @relation(fields: [bugReportId], references: [id], onDelete: Cascade)
+  patchProposal    PatchProposal?                 @relation(fields: [patchProposalId], references: [id], onDelete: Cascade)
+  parentComment    CollaborationComment?          @relation("CollaborationCommentThread", fields: [parentCommentId], references: [id], onDelete: Cascade)
+  replies          CollaborationComment[]         @relation("CollaborationCommentThread")
+  author           User                           @relation("CollaborationCommentAuthor", fields: [authorUserId], references: [id], onDelete: Cascade)
+  notifications    WorkspaceNotification[]
+
+  @@index([workspaceId, bugReportId, createdAt])
+  @@index([workspaceId, patchProposalId, createdAt])
+  @@index([parentCommentId, createdAt])
+  @@map("collaboration_comments")
+}
+
+model WorkspaceNotification {
+  id              String                    @id @default(cuid())
+  workspaceId     String                    @map("workspace_id")
+  recipientUserId String                    @map("recipient_user_id")
+  actorUserId     String?                   @map("actor_user_id")
+  type            WorkspaceNotificationType
+  title           String
+  body            String
+  resourceType    String                    @map("resource_type")
+  resourceId      String                    @map("resource_id")
+  commentId       String?                   @map("comment_id")
+  readAt          DateTime?                 @map("read_at")
+  createdAt       DateTime                  @default(now()) @map("created_at")
+  workspace       Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  recipient       User                      @relation("WorkspaceNotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  actor           User?                     @relation("WorkspaceNotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  comment         CollaborationComment?     @relation(fields: [commentId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, recipientUserId, readAt, createdAt])
+  @@index([recipientUserId, createdAt])
+  @@map("workspace_notifications")
+}
+
+model BugAnalysisStageTrace {
+  id                 String                @id @default(cuid())
+  workspaceId        String                @map("workspace_id")
+  bugReportId        String                @map("bug_report_id")
+  indexingJobId      String?               @map("indexing_job_id")
+  runId              String                @map("run_id")
+  stageOrder         Int                   @map("stage_order")
+  stageName          MultiAgentStageName   @map("stage_name")
+  status             MultiAgentStageStatus
+  model              String?
+  promptTokens       Int?                  @map("prompt_tokens")
+  completionTokens   Int?                  @map("completion_tokens")
+  durationMs         Int                   @map("duration_ms")
+  inputSummary       Json                  @map("input_summary")
+  outputSummary      Json                  @map("output_summary")
+  validationWarnings Json                  @default("[]") @map("validation_warnings")
+  createdAt          DateTime              @default(now()) @map("created_at")
+  workspace          Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  bugReport          BugReport             @relation(fields: [bugReportId], references: [id], onDelete: Cascade)
+  indexingJob        IndexingJob?          @relation(fields: [indexingJobId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, bugReportId, createdAt])
+  @@index([bugReportId, runId, stageOrder])
+  @@index([indexingJobId])
+  @@map("bug_analysis_stage_traces")
+}

@@ -1,0 +1,35 @@
+{
+  "name": "atlas",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint && eslint tests/integration",
+    "typecheck": "turbo run typecheck && tsc -p tests/integration/tsconfig.json --noEmit",
+    "test": "turbo run test",
+    "test:integration": "node scripts/run-integration-tests.mjs",
+    "test:integration:sqlite": "node scripts/run-sqlite-integration-tests.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @atlas/database generate",
+    "db:validate": "pnpm --filter @atlas/database validate",
+    "db:seed": "pnpm --filter @atlas/database seed",
+    "agent:lint": "node -e \"const fs=require('node:fs'),cp=require('node:child_process'),p=require('node:path');const bin=p.resolve('agents/local-agent/.venv',process.platform==='win32'?'Scripts/ruff.exe':'bin/ruff');if(!fs.existsSync(bin)){console.error('Missing local venv ruff at',bin);process.exit(1);}const args=['agents/local-agent/atlas_local_agent','agents/local-agent/tests'];for(const sub of [['check',...args],['format','--check',...args]]){const r=cp.spawnSync(bin,sub,{stdio:'inherit'});if(r.status!==0)process.exit(r.status??1);}\"",
+    "agent:typecheck": "node -e \"const fs=require('node:fs'),cp=require('node:child_process'),p=require('node:path');const bin=p.resolve('agents/local-agent/.venv',process.platform==='win32'?'Scripts/mypy.exe':'bin/mypy');if(!fs.existsSync(bin)){console.error('Missing local venv mypy at',bin);process.exit(1);}const r=cp.spawnSync(bin,['--config-file','agents/local-agent/pyproject.toml','agents/local-agent/atlas_local_agent'],{stdio:'inherit'});process.exit(r.status??1);\"",
+    "agent:test": "node -e \"const fs=require('node:fs'),cp=require('node:child_process'),p=require('node:path');const bin=p.resolve('agents/local-agent/.venv',process.platform==='win32'?'Scripts/pytest.exe':'bin/pytest');if(!fs.existsSync(bin)){console.error('Missing local venv pytest at',bin);process.exit(1);}const r=cp.spawnSync(bin,['-c','agents/local-agent/pyproject.toml','agents/local-agent/tests'],{stdio:'inherit'});process.exit(r.status??1);\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "@types/node": "^22.13.0",
+    "eslint": "^9.20.0",
+    "prettier": "^3.5.0",
+    "turbo": "^2.4.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.24.0",
+    "vitest": "^3.0.0"
+  }
+}
